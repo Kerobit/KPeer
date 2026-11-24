@@ -126,8 +126,6 @@ tasks.withType<PodBuildTask>().configureEach {
 mavenPublishing {
     publishToMavenCentral()
 
-    signAllPublications()
-
     coordinates(group.toString(), "kpeer", version.toString())
 
     pom {
