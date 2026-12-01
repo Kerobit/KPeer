@@ -48,15 +48,40 @@ class NativeP2PHelpersTest {
     }
 
     @Test
-    fun iceCandidateBuffer_reset_clears_queue() {
+    fun iceCandidateBuffer_keeps_candidates_that_arrive_before_the_description() {
         val received = mutableListOf<Int>()
         val buffer = IceCandidateBuffer<Int>()
 
         buffer.queueOrAdd(1) { received.add(it) }
         buffer.reset()
+        buffer.queueOrAdd(2) { received.add(it) }
         buffer.markRemoteDescriptionSetAndFlush { received.add(it) }
 
+        assertEquals(listOf(1, 2), received)
+    }
+
+    @Test
+    fun iceCandidateBuffer_queues_again_while_a_later_description_is_applied() {
+        val received = mutableListOf<Int>()
+        val buffer = IceCandidateBuffer<Int>()
+        buffer.markRemoteDescriptionSetAndFlush { received.add(it) }
+
+        buffer.reset()
+        buffer.queueOrAdd(1) { received.add(it) }
         assertEquals(emptyList<Int>(), received)
+        buffer.markRemoteDescriptionSetAndFlush { received.add(it) }
+
+        assertEquals(listOf(1), received)
+    }
+
+    @Test
+    fun iceCandidateBuffer_discards_candidates_over_the_waiting_limit() {
+        val received = mutableListOf<Int>()
+        val buffer = IceCandidateBuffer<Int>()
+
+        repeat(70) { candidate -> buffer.queueOrAdd(candidate) { received.add(it) } }
+        buffer.markRemoteDescriptionSetAndFlush { received.add(it) }
+
+        assertEquals((0 until 64).toList(), received)
     }
 }
-

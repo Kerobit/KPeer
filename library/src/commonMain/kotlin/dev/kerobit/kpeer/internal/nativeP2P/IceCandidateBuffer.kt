@@ -3,6 +3,10 @@ package dev.kerobit.kpeer.internal.nativeP2P
 /**
  * Buffers ICE candidates received before the remote description is applied.
  *
+ * An offer or answer can arrive after some of its candidates, so candidates already waiting
+ * are kept when a remote description starts to be applied. At most [MAX_PENDING_CANDIDATES]
+ * wait; later ones are discarded.
+ *
  * Usage pattern:
  * - Call [reset] before starting a new `setRemoteDescription(...)`.
  * - Use [queueOrAdd] in `addIceCandidate(...)`.
@@ -12,11 +16,9 @@ internal class IceCandidateBuffer<T> {
     private val queue = mutableListOf<T>()
     private var remoteDescriptionSet: Boolean = false
 
+    /** Makes new candidates wait again. Those already waiting are not discarded. */
     fun reset() {
         remoteDescriptionSet = false
-        // A new `setRemoteDescription(...)` attempt means the previous candidates for that attempt
-        // might no longer match the active SDP/negotiation state. Discard them.
-        queue.clear()
     }
 
     fun clearQueue() {
@@ -26,7 +28,7 @@ internal class IceCandidateBuffer<T> {
     fun queueOrAdd(candidate: T, add: (T) -> Unit) {
         if (remoteDescriptionSet) {
             add(candidate)
-        } else {
+        } else if (queue.size < MAX_PENDING_CANDIDATES) {
             queue.add(candidate)
         }
     }
@@ -39,5 +41,8 @@ internal class IceCandidateBuffer<T> {
         queue.clear()
         toFlush.forEach(add)
     }
-}
 
+    companion object {
+        const val MAX_PENDING_CANDIDATES = 64
+    }
+}
