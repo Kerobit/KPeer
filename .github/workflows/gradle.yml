@@ -1,10 +1,8 @@
 name: Build
 
+# Every pull request runs the Linux build. There is no trigger on push: the pull request was already checked.
 on:
-  push:
-    branches: [ "main" ]
   pull_request:
-    branches: [ "main" ]
   workflow_call:
 
 # Read-only token. This workflow runs on pull requests and must not hold publication or signing credentials.
