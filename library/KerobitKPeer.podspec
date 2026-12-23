@@ -1,7 +1,7 @@
 Pod::Spec.new do |spec|
     spec.name                     = 'KerobitKPeer'
     spec.version                  = '1.0.0'
-    spec.homepage                 = 'https://kerobit.com'
+    spec.homepage                 = 'https://kerobit.dev'
     spec.source                   = { :http=> ''}
     spec.authors                  = ''
     spec.license                  = ''
@@ -9,8 +9,8 @@ Pod::Spec.new do |spec|
     spec.vendored_frameworks      = 'build/cocoapods/framework/KerobitKPeer.framework'
     spec.libraries                = 'c++'
     spec.ios.deployment_target    = '17.0'
-    spec.osx.deployment_target    = '11.0'
-    spec.dependency 'WebRTC-SDK', '~> 144.7559.01'
+    spec.osx.deployment_target    = '12.0'
+    spec.dependency 'WebRTC-SDK', '~> 150.7871.01'
     if !Dir.exist?('build/cocoapods/framework/KerobitKPeer.framework') || Dir.empty?('build/cocoapods/framework/KerobitKPeer.framework')
         raise "
         Kotlin framework 'KerobitKPeer' doesn't exist yet, so a proper Xcode project can't be generated.
