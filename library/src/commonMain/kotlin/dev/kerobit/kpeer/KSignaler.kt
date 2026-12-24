@@ -1,6 +1,7 @@
 package dev.kerobit.kpeer
 
 import dev.kerobit.kpeer.internal.KPeerConnection
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
@@ -15,22 +16,22 @@ internal class KSignaler(
     private val signalsSink: MutableSharedFlow<KPeerSignal>
 ) {
     private var signalingJob: Job? = null
+    private var negotiationJob: Job? = null
     private var offerJob: Job? = null
     private var started = false
     private var pendingOffer = false
+    private var offered = false
     private val signalMutex = Mutex()
     private val remoteIce = RemoteIce()
 
     init {
-        context.scope.launch {
-            connection.negotiationNeeded.collect {
-                if (config.initiator) {
-                    requestOffer()
+        if (config.initiator) {
+            if (config.autoNegotiation) {
+                negotiationJob = context.scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    connection.negotiationNeeded.collect { requestOffer() }
                 }
             }
-        }
-        if (config.initiator) {
-            startAsInitiator()
+            ensureStarted()
         }
     }
 
@@ -81,12 +82,18 @@ internal class KSignaler(
     }
 
     fun close() {
+        negotiationJob?.cancel()
         signalingJob?.cancel()
         offerJob?.cancel()
     }
 
-    private fun startAsInitiator() {
-        ensureStarted()
+    suspend fun offer() {
+        check(config.initiator && !config.autoNegotiation) { "Explicit offers require a manual initiator" }
+        signalMutex.withLock {
+            check(!offered) { "An offer was already sent for this peer" }
+            offered = true
+            signalsSink.emit(KPeerOffer(connection.createOffer()))
+        }
     }
 
     private fun requestOffer() {

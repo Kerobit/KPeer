@@ -297,6 +297,14 @@ That local wiring is only for demonstration. In production, each `onSignal` call
 
 ## Creating channels
 
+For a fixed set of channels, construct the initiating peer with
+`KPeerConfig(initiator = true, autoNegotiation = false)`, register
+`onSignal` and `onChannel`, create each channel, then call `peer.offer()`
+once. The responder waits for the offer and discovers the channels via
+`onChannel`. Each channel holds up to 64 binary and 64 text messages during
+discovery. The first subscription drains the corresponding queue. Later
+subscribers receive live traffic only.
+
 ```kotlin
 val chatChannel = peer.createChannel(
     KChannelConfig(
@@ -325,7 +333,7 @@ val fileTransfer = peer.createChannel(
 )
 ```
 
-If a new channel is created after the initial connection is already established, `KPeer` triggers renegotiation automatically on the initiator side.
+With automatic negotiation enabled, if a new channel is created after the initial connection is already established, `KPeer` triggers renegotiation automatically on the initiator side.
 
 ## Flow API
 

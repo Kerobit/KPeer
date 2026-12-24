@@ -1,10 +1,10 @@
 package dev.kerobit.kpeer.internal.nativeP2P
 
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 
 /**
  * Core shared logic for a native WebRTC data channel:
@@ -21,11 +21,11 @@ internal class NativeDataChannelCore(
     initialState: DataChannelState,
     initialBufferedAmount: Long,
 ) {
-    private val _incomingBytes = MutableSharedFlow<ByteArray>(extraBufferCapacity = 64)
-    val incomingBytes: Flow<ByteArray> = _incomingBytes.asSharedFlow()
+    private val _incomingBytes = Channel<ByteArray>(64)
+    val incomingBytes: Flow<ByteArray> = _incomingBytes.receiveAsFlow()
 
-    private val _incomingText = MutableSharedFlow<String>(extraBufferCapacity = 64)
-    val incomingText: Flow<String> = _incomingText.asSharedFlow()
+    private val _incomingText = Channel<String>(64)
+    val incomingText: Flow<String> = _incomingText.receiveAsFlow()
 
     private val _state = MutableStateFlow(initialState)
     val state: Flow<DataChannelState> = _state.asStateFlow()
@@ -40,15 +40,19 @@ internal class NativeDataChannelCore(
         get() = _bufferedAmount.value
 
     fun emitIncomingBytes(data: ByteArray) {
-        _incomingBytes.tryEmit(data)
+        _incomingBytes.trySend(data)
     }
 
     fun emitIncomingText(text: String) {
-        _incomingText.tryEmit(text)
+        _incomingText.trySend(text)
     }
 
     fun updateState(state: DataChannelState) {
         _state.value = state
+        if (state == DataChannelState.CLOSED) {
+            _incomingBytes.close()
+            _incomingText.close()
+        }
     }
 
     fun updateBufferedAmount(amount: Long) {

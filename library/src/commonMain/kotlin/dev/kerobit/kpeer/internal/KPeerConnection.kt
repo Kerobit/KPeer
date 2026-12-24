@@ -13,6 +13,7 @@ import dev.kerobit.kpeer.internal.nativeP2P.DataChannelState
 import dev.kerobit.kpeer.internal.nativeP2P.NativeDataChannel
 import dev.kerobit.kpeer.internal.nativeP2P.NativePeerConnection
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
@@ -98,7 +99,7 @@ internal class KPeerConnection(
                 }
             }
         }
-        scope.launch {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
             nativePeerConnection.incomingDataChannels.collect { channel ->
                 registerAndAttach(channel)
             }
@@ -126,16 +127,6 @@ internal class KPeerConnection(
                         logger.debug("Data channel state=$state label=${channel.label}")
                     }
                 }
-            }
-        }
-        scope.launch {
-            channel.incomingBytes.collect { data ->
-                _events.emit(KPeerTransportEvent.BytesReceived(channel.label, data))
-            }
-        }
-        scope.launch {
-            channel.incomingText.collect { text ->
-                _events.emit(KPeerTransportEvent.TextReceived(channel.label, text))
             }
         }
     }
@@ -189,6 +180,4 @@ internal sealed class KPeerTransportEvent {
     data class DataChannelAvailable(val label: String) : KPeerTransportEvent()
     data class DataChannelOpen(val label: String) : KPeerTransportEvent()
     data class DataChannelClosed(val label: String) : KPeerTransportEvent()
-    data class BytesReceived(val label: String, val data: ByteArray) : KPeerTransportEvent()
-    data class TextReceived(val label: String, val text: String) : KPeerTransportEvent()
 }

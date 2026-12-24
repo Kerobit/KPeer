@@ -52,6 +52,7 @@ external class RTCPeerConnection(config: RTCConfigurationInit?) {
 
 external class RTCDataChannel {
     val label: String
+    var binaryType: String
     val readyState: String
     val bufferedAmount: Int
     var bufferedAmountLowThreshold: Int

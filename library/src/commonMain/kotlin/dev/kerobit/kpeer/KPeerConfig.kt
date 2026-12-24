@@ -40,7 +40,9 @@ data class KPeerConfig(
      * If the deadline passes, the peer moves to [KPeerConnectionState.FAILED] and the transport is torn down.
      * Use `null` to wait indefinitely.
      */
-    val connectionTimeoutMs: Long? = null
+    val connectionTimeoutMs: Long? = null,
+    /** Set to false to create all channels first and then call [KPeer.offer] explicitly. */
+    val autoNegotiation: Boolean = true
 ) {
     companion object {
         /**

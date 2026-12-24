@@ -30,6 +30,7 @@ internal actual class NativeDataChannel(
         get() = channel.label
 
     init {
+        channel.binaryType = "arraybuffer"
         channel.onopen = {
             core.updateState(DataChannelState.OPEN)
         }
