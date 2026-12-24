@@ -15,6 +15,7 @@ import kotlin.js.json
  * - Represents signals as plain JS objects:
  *   - { type: "offer", sdp: "..." }
  *   - { type: "answer", sdp: "..." }
+ *   - { type: "end_of_candidates" }
  *   - { type: "ice", candidate: "...", sdpMid: "...", sdpMLineIndex: 0 }
  */
 @JsExport
@@ -133,6 +134,7 @@ object KPeerJs {
 private fun signalToJson(signal: KPeerSignal): Json = when (signal) {
     is KPeerOffer -> json("type" to "offer", "sdp" to signal.sdp)
     is KPeerAnswer -> json("type" to "answer", "sdp" to signal.sdp)
+    KPeerEndOfCandidates -> json("type" to "end_of_candidates")
     is KPeerIceCandidate -> json(
         "type" to "ice",
         "candidate" to signal.candidate,
@@ -147,6 +149,7 @@ private fun jsonToSignal(obj: Json): KPeerSignal {
     return when (type) {
         "offer" -> KPeerOffer(sdp = obj["sdp"] as String)
         "answer" -> KPeerAnswer(sdp = obj["sdp"] as String)
+        "end_of_candidates" -> KPeerEndOfCandidates
         "ice" -> KPeerIceCandidate(
             candidate = obj["candidate"] as String,
             sdpMid = obj["sdpMid"] as? String,

@@ -15,6 +15,7 @@ package dev.kerobit.kpeer.internal.nativeP2P
 internal class IceCandidateBuffer<T> {
     private val queue = mutableListOf<T>()
     private var remoteDescriptionSet: Boolean = false
+    private var pendingEnd: (() -> Unit)? = null
 
     /** Makes new candidates wait again. Those already waiting are not discarded. */
     fun reset() {
@@ -23,6 +24,7 @@ internal class IceCandidateBuffer<T> {
 
     fun clearQueue() {
         queue.clear()
+        pendingEnd = null
     }
 
     fun queueOrAdd(candidate: T, add: (T) -> Unit) {
@@ -33,13 +35,19 @@ internal class IceCandidateBuffer<T> {
         }
     }
 
+    /** The terminal marker has a separate slot even when all candidate slots are occupied. */
+    fun endOfCandidates(apply: () -> Unit) {
+        if (remoteDescriptionSet) apply() else pendingEnd = apply
+    }
+
     fun markRemoteDescriptionSetAndFlush(add: (T) -> Unit) {
         if (remoteDescriptionSet) return
         remoteDescriptionSet = true
-        if (queue.isEmpty()) return
         val toFlush = queue.toList()
         queue.clear()
         toFlush.forEach(add)
+        pendingEnd?.invoke()
+        pendingEnd = null
     }
 
     companion object {

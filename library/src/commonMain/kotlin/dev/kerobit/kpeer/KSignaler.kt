@@ -2,7 +2,6 @@ package dev.kerobit.kpeer
 
 import dev.kerobit.kpeer.internal.KPeerConnection
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -20,6 +19,7 @@ internal class KSignaler(
     private var started = false
     private var pendingOffer = false
     private val signalMutex = Mutex()
+    private val remoteIce = RemoteIce()
 
     init {
         context.scope.launch {
@@ -40,63 +40,9 @@ internal class KSignaler(
         connection.startConnect()
         if (signalingJob == null) {
             signalingJob = context.scope.launch {
-                val emitPolicy = config.iceCandidateEmitPolicy
-                val flushIntervalMs = emitPolicy.flushInterval
-
-                // No batching: emit every candidate as soon as it is generated.
-                if (flushIntervalMs <= 0L) {
-                    connection.localIceCandidates.collect { candidate ->
-                        signalsSink.emit(candidate)
-                    }
-                    return@launch
-                }
-
-                val pendingLocalCandidates = mutableListOf<KPeerIceCandidate>()
-                var flushTimerJob: Job? = null
-                val batchMutex = Mutex()
-
-                suspend fun flushBatch() {
-                    val batch = batchMutex.withLock {
-                        if (pendingLocalCandidates.isEmpty()) return@withLock emptyList()
-                        val out = pendingLocalCandidates.toList()
-                        pendingLocalCandidates.clear()
-                        flushTimerJob = null
-                        out
-                    }
-                    if (batch.isEmpty()) return
-                    for (c in batch) {
-                        // Use emit() to avoid dropping ICE candidates.
-                        signalsSink.emit(c)
-                    }
-                }
-
-                connection.localIceCandidates.collect { candidate ->
-                    val maxBatchSize = emitPolicy.maxBatchSize
-
-                    var timerToCancel: Job? = null
-                    var flushNow = false
-
-                    batchMutex.withLock {
-                        pendingLocalCandidates.add(candidate)
-
-                        // flush-after-first semantics:
-                        // start the timer when we see the first candidate of the current batch.
-                        if (flushTimerJob == null) {
-                            flushTimerJob = launch {
-                                delay(flushIntervalMs)
-                                flushBatch()
-                            }
-                        }
-
-                        if (maxBatchSize != null && pendingLocalCandidates.size >= maxBatchSize) {
-                            timerToCancel = flushTimerJob
-                            flushNow = true
-                        }
-                    }
-
-                    timerToCancel?.cancel()
-                    if (flushNow) {
-                        flushBatch()
+                connection.localIceCandidates.forwardIce(config.iceCandidateEmitPolicy) { signal ->
+                    if (connection.currentConnectionState != KPeerConnectionState.FAILED) {
+                        signalsSink.emit(signal)
                     }
                 }
             }
@@ -115,21 +61,19 @@ internal class KSignaler(
 
                     if (!config.initiator) {
                         val answerSdp = connection.createAnswer()
-                        signalsSink.tryEmit(KPeerAnswer(sdp = answerSdp))
+                        signalsSink.emit(KPeerAnswer(sdp = answerSdp))
                     }
                 }
                 is KPeerAnswer -> {
                     connection.setRemoteDescription(KPeerSdpType.ANSWER, remote.sdp)
                 }
-                is KPeerIceCandidate -> {
-                    if (remote.sdpMLineIndex == null) {
-                        logger.warn("Ignoring ICE candidate with null sdpMLineIndex")
-                        return
-                    }
-                    // Candidates may arrive before the first offer on the answering side.
+                is KPeerIceSignal -> {
+                    if (!remoteIce.accept(remote)) return
                     ensureStarted()
-                    // Buffering (if any) is handled by the native transport layer.
-                    connection.addIceCandidate(remote)
+                    when (remote) {
+                        KPeerEndOfCandidates -> connection.endOfCandidates()
+                        is KPeerIceCandidate -> connection.addIceCandidate(remote)
+                    }
                 }
                 else -> Unit
             }
@@ -159,7 +103,7 @@ internal class KSignaler(
                 pendingOffer = false
                 try {
                     val offerSdp = connection.createOffer()
-                    signalsSink.tryEmit(KPeerOffer(sdp = offerSdp))
+                    signalsSink.emit(KPeerOffer(sdp = offerSdp))
                 } catch (e: Exception) {
                     logger.warn("Failed to create offer: ${e.message}")
                 }

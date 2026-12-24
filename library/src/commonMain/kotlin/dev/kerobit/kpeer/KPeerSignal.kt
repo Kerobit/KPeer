@@ -10,6 +10,11 @@ enum class KPeerSdpType {
 
 interface KPeerSignal
 
+sealed interface KPeerIceSignal : KPeerSignal
+
+/** Terminal for one peer connection. Create a new peer for a new ICE generation. */
+data object KPeerEndOfCandidates : KPeerIceSignal
+
 data class KPeerOffer(
     val sdp: String,
     val type: KPeerSdpType = KPeerSdpType.OFFER
@@ -24,4 +29,4 @@ data class KPeerIceCandidate(
     val candidate: String,
     val sdpMid: String?,
     val sdpMLineIndex: Int?
-) : KPeerSignal
+) : KPeerIceSignal

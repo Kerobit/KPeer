@@ -6,7 +6,7 @@ It provides:
 
 - one WebRTC `PeerConnection` per peer
 - multiple `DataChannel`s on the same connection
-- signaling primitives (`Offer`, `Answer`, `IceCandidate`)
+- signaling primitives (`Offer`, `Answer`, `IceCandidate`, `EndOfCandidates`)
 - `Flow`-based APIs
 - callback-based APIs
 - automatic renegotiation when new channels are added later
@@ -199,6 +199,16 @@ Supported signaling payloads are:
 - `KPeerOffer`
 - `KPeerAnswer`
 - `KPeerIceCandidate`
+- `KPeerEndOfCandidates`
+
+Forward `KPeerEndOfCandidates` as a separate signal after the last candidate.
+Keep the signal order and call `peer.signal(KPeerEndOfCandidates)` at the receiver.
+For Realtime v3 this is `signaling.end_of_candidates`. The JS wrapper uses
+`{ type: "end_of_candidates" }`. Android, Apple and browsers emit completion
+once per peer, flushing pending batches first. All ignore later candidates.
+Browsers pass completion to WebRTC after the remote description is installed.
+Android and Apple enforce it in KPeer because their bindings expose no dedicated
+end marker. Existing connectivity checks continue. Use a fresh peer to reconnect.
 
 ### ICE batching (outgoing) and buffering (incoming)
 

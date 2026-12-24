@@ -6,6 +6,7 @@ import dev.kerobit.kpeer.KPeerLogger
 import dev.kerobit.kpeer.KPeerStatsReport
 import dev.kerobit.kpeer.KChannelConfig
 import dev.kerobit.kpeer.KPeerIceCandidate
+import dev.kerobit.kpeer.KPeerIceSignal
 import dev.kerobit.kpeer.KPeerSignal
 import dev.kerobit.kpeer.KPeerSdpType
 import dev.kerobit.kpeer.internal.nativeP2P.DataChannelState
@@ -35,7 +36,7 @@ internal class KPeerConnection(
     private val _events = MutableSharedFlow<KPeerTransportEvent>(extraBufferCapacity = 64)
     val events: Flow<KPeerTransportEvent> = _events.asSharedFlow()
 
-    val localIceCandidates: Flow<KPeerIceCandidate> = nativePeerConnection.localIceCandidates
+    val localIceCandidates: Flow<KPeerIceSignal> = nativePeerConnection.localIceCandidates
     private val _connectionState = MutableStateFlow<KPeerConnectionState>(
         nativePeerConnection.currentConnectionState
     )
@@ -172,6 +173,8 @@ internal class KPeerConnection(
         nativePeerConnection.setRemoteDescription(type, sdp)
 
     fun addIceCandidate(candidate: KPeerIceCandidate) = nativePeerConnection.addIceCandidate(candidate)
+
+    fun endOfCandidates() = nativePeerConnection.endOfCandidates()
 
     fun close() {
         scopeJob.cancel()

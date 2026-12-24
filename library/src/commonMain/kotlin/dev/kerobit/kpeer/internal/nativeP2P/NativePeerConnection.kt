@@ -3,6 +3,7 @@ package dev.kerobit.kpeer.internal.nativeP2P
 import dev.kerobit.kpeer.KPeerConnectionState
 import dev.kerobit.kpeer.KPeerContext
 import dev.kerobit.kpeer.KPeerIceCandidate
+import dev.kerobit.kpeer.KPeerIceSignal
 import dev.kerobit.kpeer.KPeerSdpType
 import dev.kerobit.kpeer.KPeerStatsReport
 import dev.kerobit.kpeer.KChannelConfig
@@ -13,7 +14,7 @@ internal expect class NativePeerConnection(
     config: TransportConfig,
     context: KPeerContext
 ) {
-    val localIceCandidates: Flow<KPeerIceCandidate>
+    val localIceCandidates: Flow<KPeerIceSignal>
     val connectionState: Flow<KPeerConnectionState>
     val currentConnectionState: KPeerConnectionState
     val incomingDataChannels: Flow<NativeDataChannel>
@@ -24,6 +25,7 @@ internal expect class NativePeerConnection(
     suspend fun createAnswer(): String
     suspend fun setRemoteDescription(type: KPeerSdpType, sdp: String)
     fun addIceCandidate(candidate: KPeerIceCandidate)
+    fun endOfCandidates()
     suspend fun getStats(): KPeerStatsReport
     fun close()
     fun createDataChannel(config: KChannelConfig): NativeDataChannel?
