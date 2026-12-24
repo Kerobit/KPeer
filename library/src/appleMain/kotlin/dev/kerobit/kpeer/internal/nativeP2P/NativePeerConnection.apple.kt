@@ -90,7 +90,8 @@ internal actual class NativePeerConnection actual constructor(
         val rtcConfig = RTCConfiguration().apply {
             this.iceServers = iceServers
             this.sdpSemantics = RTCSdpSemantics.RTCSdpSemanticsUnifiedPlan
-            this.continualGatheringPolicy = RTCContinualGatheringPolicy.RTCContinualGatheringPolicyGatherContinually
+            // Completion is only reported for a single gathering pass. A new network needs a new peer.
+            this.continualGatheringPolicy = RTCContinualGatheringPolicy.RTCContinualGatheringPolicyGatherOnce
         }
         val constraints = RTCMediaConstraints(
             mandatoryConstraints = null,

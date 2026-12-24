@@ -56,12 +56,14 @@ internal actual class NativeDataChannel(
             dataChannel: RTCDataChannel,
             didChangeBufferedAmount: ULong
         ) {
-            core.updateBufferedAmount(didChangeBufferedAmount.toLong())
+            // The argument is the size just sent, not the size still queued.
+            core.updateBufferedAmount(dataChannel.bufferedAmount.toLong())
         }
     }
 
     init {
         dataChannel.delegate = observer
+        core.updateState(mapState(dataChannel.readyState))
         core.updateBufferedAmount(dataChannel.bufferedAmount.toLong())
     }
 

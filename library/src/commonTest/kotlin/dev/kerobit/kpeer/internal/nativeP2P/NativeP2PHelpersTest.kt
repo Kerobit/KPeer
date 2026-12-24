@@ -24,6 +24,14 @@ class NativeP2PHelpersTest {
     }
 
     @Test
+    fun slowConsumersReceiveEveryFrameInOrder() = runTest {
+        val channel = NativeDataChannelCore(DataChannelState.OPEN, 0)
+        repeat(500) { channel.emitIncomingBytes(byteArrayOf(it.toByte())) }
+        val received = channel.incomingBytes.take(500).toList().map { it.single() }
+        assertEquals(List(500) { it.toByte() }, received)
+    }
+
+    @Test
     fun toStatValue_maps_basic_types() {
         assertEquals(KPeerStatValue.Null, toStatValue(null))
         assertEquals(KPeerStatValue.Str("abc"), toStatValue("abc"))

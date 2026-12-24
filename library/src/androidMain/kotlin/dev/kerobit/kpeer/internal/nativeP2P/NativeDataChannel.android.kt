@@ -51,6 +51,7 @@ internal actual class NativeDataChannel(
                 }
             }
         })
+        core.updateState(mapState(dataChannel.state()))
     }
 
     actual fun send(data: ByteArray): Boolean {

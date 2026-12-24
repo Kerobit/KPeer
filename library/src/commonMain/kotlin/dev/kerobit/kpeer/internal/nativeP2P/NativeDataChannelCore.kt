@@ -21,10 +21,11 @@ internal class NativeDataChannelCore(
     initialState: DataChannelState,
     initialBufferedAmount: Long,
 ) {
-    private val _incomingBytes = Channel<ByteArray>(64)
+    // Native callbacks cannot wait, and dropping a frame would break a reliable channel.
+    private val _incomingBytes = Channel<ByteArray>(Channel.UNLIMITED)
     val incomingBytes: Flow<ByteArray> = _incomingBytes.receiveAsFlow()
 
-    private val _incomingText = Channel<String>(64)
+    private val _incomingText = Channel<String>(Channel.UNLIMITED)
     val incomingText: Flow<String> = _incomingText.receiveAsFlow()
 
     private val _state = MutableStateFlow(initialState)

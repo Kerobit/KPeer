@@ -79,7 +79,8 @@ internal actual class NativePeerConnection actual constructor(
         }
         val rtcConfig = PeerConnection.RTCConfiguration(iceServers).apply {
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
-            continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
+            // Completion is only reported for a single gathering pass. A new network needs a new peer.
+            continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_ONCE
         }
         peerConnection = factory.createPeerConnection(rtcConfig, PeerConnectionObserver(this))
             ?: throw IllegalStateException("Failed to create PeerConnection")
