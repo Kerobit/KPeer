@@ -45,7 +45,7 @@ kotlin {
 Then use the platform-specific pieces only where needed:
 
 - pass `platformContext` on Android
-- consume the generated Apple framework or CocoaPod on iOS
+- consume the Swift package on iOS and macOS
 - consume the JS browser artifact on JS
 
 ### Android
@@ -70,28 +70,34 @@ kotlin {
 }
 ```
 
-### iOS (CocoaPods)
+### iOS and macOS (Swift Package Manager)
 
-The library generates a CocoaPod named `KerobitKPeer` and an Apple framework named `KerobitKPeer.framework`.
+`KPeer` uses the WebRTC Swift package from
+[webrtc-sdk/Specs](https://github.com/webrtc-sdk/Specs). CocoaPods is not supported.
 
-In a Podfile:
+**From a Kotlin Multiplatform module**, add only the `KPeer` dependency. WebRTC comes with it. Then link it to your
+Xcode project once:
 
-```ruby
-pod 'KerobitKPeer', :path => '../path/to/kpeer/library'
+```bash
+XCODEPROJ_PATH='/path/to/iosApp/iosApp.xcodeproj' ./gradlew :shared:integrateLinkagePackage
 ```
 
-If you are integrating from a KMM producer module, the generated CocoaPods configuration is centered around:
+Replace `:shared` with the module that produces your iOS framework. Commit the generated package and the updated Xcode
+project. Your module must use Kotlin 2.5.0 or later and cannot use the Kotlin CocoaPods plugin.
 
-```kotlin
-cocoapods {
-    name = "KerobitKPeer"
-    framework {
-        baseName = "KerobitKPeer"
-    }
-}
+**From Swift**, build the XCFramework:
+
+```bash
+./gradlew :kpeer:assembleKerobitKPeerReleaseXCFramework
 ```
 
-That means Swift/Objective-C consumption should use the generated `KerobitKPeer` framework/module as the main entry point.
+Gradle writes the framework and a `Package.swift` that declares WebRTC to `library/build/XCFrameworks/release`. Add
+that folder to Xcode as a local package, then import `KerobitKPeer`.
+
+### Building on a Mac with mise
+
+If the build fails with `clangDump.sh is not a valid shim`, remove the `mise` shims directory from `PATH` for that
+command. They intercept a script that the Kotlin plugin runs.
 
 ### JS
 

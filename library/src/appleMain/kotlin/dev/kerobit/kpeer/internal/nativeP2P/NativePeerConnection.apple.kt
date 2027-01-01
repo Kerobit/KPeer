@@ -13,7 +13,7 @@ import dev.kerobit.kpeer.KPeerSdpType
 import dev.kerobit.kpeer.KPeerStat
 import dev.kerobit.kpeer.KPeerStatsReport
 import dev.kerobit.kpeer.internal.TransportConfig
-import cocoapods.WebRTC_SDK.*
+import swiftPMImport.dev.kerobit.kpeer.*
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCSignatureOverride
