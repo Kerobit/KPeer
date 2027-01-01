@@ -6,12 +6,14 @@ import dev.kerobit.kpeer.KPeerLogger
 import dev.kerobit.kpeer.KPeerStatsReport
 import dev.kerobit.kpeer.KChannelConfig
 import dev.kerobit.kpeer.KPeerIceCandidate
+import dev.kerobit.kpeer.KPeerIceSignal
 import dev.kerobit.kpeer.KPeerSignal
 import dev.kerobit.kpeer.KPeerSdpType
 import dev.kerobit.kpeer.internal.nativeP2P.DataChannelState
 import dev.kerobit.kpeer.internal.nativeP2P.NativeDataChannel
 import dev.kerobit.kpeer.internal.nativeP2P.NativePeerConnection
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
@@ -35,7 +37,7 @@ internal class KPeerConnection(
     private val _events = MutableSharedFlow<KPeerTransportEvent>(extraBufferCapacity = 64)
     val events: Flow<KPeerTransportEvent> = _events.asSharedFlow()
 
-    val localIceCandidates: Flow<KPeerIceCandidate> = nativePeerConnection.localIceCandidates
+    val localIceCandidates: Flow<KPeerIceSignal> = nativePeerConnection.localIceCandidates
     private val _connectionState = MutableStateFlow<KPeerConnectionState>(
         nativePeerConnection.currentConnectionState
     )
@@ -97,7 +99,7 @@ internal class KPeerConnection(
                 }
             }
         }
-        scope.launch {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
             nativePeerConnection.incomingDataChannels.collect { channel ->
                 registerAndAttach(channel)
             }
@@ -125,16 +127,6 @@ internal class KPeerConnection(
                         logger.debug("Data channel state=$state label=${channel.label}")
                     }
                 }
-            }
-        }
-        scope.launch {
-            channel.incomingBytes.collect { data ->
-                _events.emit(KPeerTransportEvent.BytesReceived(channel.label, data))
-            }
-        }
-        scope.launch {
-            channel.incomingText.collect { text ->
-                _events.emit(KPeerTransportEvent.TextReceived(channel.label, text))
             }
         }
     }
@@ -173,6 +165,8 @@ internal class KPeerConnection(
 
     fun addIceCandidate(candidate: KPeerIceCandidate) = nativePeerConnection.addIceCandidate(candidate)
 
+    fun endOfCandidates() = nativePeerConnection.endOfCandidates()
+
     fun close() {
         scopeJob.cancel()
         nativePeerConnection.close()
@@ -186,6 +180,4 @@ internal sealed class KPeerTransportEvent {
     data class DataChannelAvailable(val label: String) : KPeerTransportEvent()
     data class DataChannelOpen(val label: String) : KPeerTransportEvent()
     data class DataChannelClosed(val label: String) : KPeerTransportEvent()
-    data class BytesReceived(val label: String, val data: ByteArray) : KPeerTransportEvent()
-    data class TextReceived(val label: String, val text: String) : KPeerTransportEvent()
 }

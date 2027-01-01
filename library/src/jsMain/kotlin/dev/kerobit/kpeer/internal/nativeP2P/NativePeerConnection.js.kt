@@ -3,7 +3,9 @@ package dev.kerobit.kpeer.internal.nativeP2P
 import dev.kerobit.kpeer.KChannelConfig
 import dev.kerobit.kpeer.KPeerConnectionState
 import dev.kerobit.kpeer.KPeerContext
+import dev.kerobit.kpeer.KPeerEndOfCandidates
 import dev.kerobit.kpeer.KPeerIceCandidate
+import dev.kerobit.kpeer.KPeerIceSignal
 import dev.kerobit.kpeer.KPeerSdpType
 import dev.kerobit.kpeer.KPeerStat
 import dev.kerobit.kpeer.KPeerStatValue
@@ -35,8 +37,8 @@ internal actual class NativePeerConnection actual constructor(
 
     private var peerConnection: RTCPeerConnection? = null
 
-    private val localIceCandidatesChannel = Channel<KPeerIceCandidate>(Channel.UNLIMITED)
-    actual val localIceCandidates: Flow<KPeerIceCandidate> = localIceCandidatesChannel.receiveAsFlow()
+    private val localIceCandidatesChannel = Channel<KPeerIceSignal>(Channel.UNLIMITED)
+    actual val localIceCandidates: Flow<KPeerIceSignal> = localIceCandidatesChannel.receiveAsFlow()
 
     private val _connectionState = MutableStateFlow(KPeerConnectionState.CONNECTING)
     actual val connectionState: Flow<KPeerConnectionState> = _connectionState.asStateFlow()
@@ -58,7 +60,9 @@ internal actual class NativePeerConnection actual constructor(
         val connection = RTCPeerConnection(rtcConfig)
         connection.onicecandidate = { event ->
             val c = event.candidate
-            if (c != null && c != undefined) {
+            if (c == null || c == undefined) {
+                localIceCandidatesChannel.trySend(KPeerEndOfCandidates)
+            } else if (c.candidate != "") {
                 localIceCandidatesChannel.trySend(
                     KPeerIceCandidate(
                         sdpMid = c.sdpMid,
@@ -122,6 +126,10 @@ internal actual class NativePeerConnection actual constructor(
         iceCandidateBuffer.queueOrAdd(init) { buffered ->
             _peerConnection.addIceCandidate(buffered)
         }
+    }
+
+    actual fun endOfCandidates() {
+        iceCandidateBuffer.endOfCandidates { _peerConnection.addIceCandidate(null) }
     }
 
     actual suspend fun getStats(): KPeerStatsReport {

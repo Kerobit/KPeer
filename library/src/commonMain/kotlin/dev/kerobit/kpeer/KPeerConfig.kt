@@ -40,7 +40,11 @@ data class KPeerConfig(
      * If the deadline passes, the peer moves to [KPeerConnectionState.FAILED] and the transport is torn down.
      * Use `null` to wait indefinitely.
      */
-    val connectionTimeoutMs: Long? = null
+    val connectionTimeoutMs: Long? = null,
+    /** Set to false to decide when to negotiate by calling [KPeer.offer] explicitly. */
+    val autoNegotiation: Boolean = true,
+    /** Whether local ICE gathering stops after one pass. See [KIceGatheringPolicy]. */
+    val iceGatheringPolicy: KIceGatheringPolicy = KIceGatheringPolicy.CONTINUAL
 ) {
     companion object {
         /**

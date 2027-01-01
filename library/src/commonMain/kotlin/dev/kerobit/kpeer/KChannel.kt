@@ -1,13 +1,10 @@
 package dev.kerobit.kpeer
 
 import dev.kerobit.kpeer.internal.KPeerConnection
-import dev.kerobit.kpeer.internal.KPeerTransportEvent
 import dev.kerobit.kpeer.internal.nativeP2P.DataChannelState
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
@@ -25,11 +22,9 @@ class KChannel internal constructor(
     val label: String,
     private val connection: KPeerConnection
 ) {
-    // `DataChannelAvailable` and `DataChannelOpen` are separate events. Seed
-    // the wrapper from the native channel too, so an OPEN event that happens
-    // between those two events cannot leave this channel stuck at CONNECTING.
-    private val _state = MutableStateFlow(connection.getDataChannel(label)?.currentState.toKChannelState())
-    private val _bufferedAmount = MutableStateFlow(0L)
+    private val native = checkNotNull(connection.getDataChannel(label))
+    private val _state = MutableStateFlow(native.currentState.toKChannelState())
+    private val _bufferedAmount = MutableStateFlow(native.currentBufferedAmount)
 
     val state: Flow<KChannelState> = _state
     val currentState: KChannelState get() = _state.value
@@ -38,47 +33,17 @@ class KChannel internal constructor(
     /** Latest known buffered amount value. */
     val currentBufferedAmount: Long
         get() = _bufferedAmount.value
-    // Each KChannel projects the shared transport event stream down to its own label.
-    /** Emits binary payloads received on this channel only. */
-    val bytes: Flow<ByteArray> = connection.events
-        .filterIsInstance<KPeerTransportEvent.BytesReceived>()
-        .filter { it.label == label }
-        .map { it.data }
-        .shareIn(context.scope, SharingStarted.WhileSubscribed(), replay = 0)
-    /** Emits text payloads received on this channel only. */
-    val text: Flow<String> = connection.events
-        .filterIsInstance<KPeerTransportEvent.TextReceived>()
-        .filter { it.label == label }
-        .map { it.text }
-        .shareIn(context.scope, SharingStarted.WhileSubscribed(), replay = 0)
+
+    /** The first subscriber drains frames buffered during channel discovery. */
+    val bytes: Flow<ByteArray> = native.incomingBytes.shareIn(context.scope, SharingStarted.Lazily, replay = 0)
+    val text: Flow<String> = native.incomingText.shareIn(context.scope, SharingStarted.Lazily, replay = 0)
 
     init {
-        fun attachBufferedAmountIfPossible() {
-            val native = connection.getDataChannel(label) ?: return
-            context.scope.launch {
-                native.bufferedAmount.collect { amount ->
-                    _bufferedAmount.value = amount
-                }
-            }
-            _bufferedAmount.value = native.currentBufferedAmount
+        context.scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            native.bufferedAmount.collect { _bufferedAmount.value = it }
         }
-
-        attachBufferedAmountIfPossible()
-        context.scope.launch {
-            connection.events.collect { event ->
-                when (event) {
-                    is KPeerTransportEvent.DataChannelAvailable -> if (event.label == label) {
-                        attachBufferedAmountIfPossible()
-                    }
-                    is KPeerTransportEvent.DataChannelOpen -> if (event.label == label) {
-                        _state.value = KChannelState.OPEN
-                    }
-                    is KPeerTransportEvent.DataChannelClosed -> if (event.label == label) {
-                        _state.value = KChannelState.CLOSED
-                    }
-                    else -> Unit
-                }
-            }
+        context.scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            native.state.collect { _state.value = it.toKChannelState() }
         }
     }
 
@@ -88,7 +53,7 @@ class KChannel internal constructor(
 
     /** Registers a callback for binary messages received on this channel. */
     fun onBytes(handler: (ByteArray) -> Unit): KSubscription {
-        val job = context.scope.launch {
+        val job = context.scope.launch(start = CoroutineStart.UNDISPATCHED) {
             bytes.collect(handler)
         }
         return KSubscription { job.cancel() }
@@ -96,7 +61,7 @@ class KChannel internal constructor(
 
     /** Registers a callback for text messages received on this channel. */
     fun onText(handler: (String) -> Unit): KSubscription {
-        val job = context.scope.launch {
+        val job = context.scope.launch(start = CoroutineStart.UNDISPATCHED) {
             text.collect(handler)
         }
         return KSubscription { job.cancel() }
@@ -104,7 +69,7 @@ class KChannel internal constructor(
 
     /** Registers a callback for channel state changes. */
     fun onState(handler: (KChannelState) -> Unit): KSubscription {
-        val job = context.scope.launch {
+        val job = context.scope.launch(start = CoroutineStart.UNDISPATCHED) {
             state.collect(handler)
         }
         return KSubscription { job.cancel() }
@@ -116,10 +81,9 @@ class KChannel internal constructor(
     }
 }
 
-private fun DataChannelState?.toKChannelState(): KChannelState = when (this) {
+private fun DataChannelState.toKChannelState(): KChannelState = when (this) {
     DataChannelState.OPEN -> KChannelState.OPEN
     DataChannelState.CLOSING -> KChannelState.CLOSING
     DataChannelState.CLOSED -> KChannelState.CLOSED
-    DataChannelState.CONNECTING,
-    null -> KChannelState.CONNECTING
+    DataChannelState.CONNECTING -> KChannelState.CONNECTING
 }

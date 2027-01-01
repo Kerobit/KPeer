@@ -39,7 +39,7 @@ external class RTCPeerConnection(config: RTCConfigurationInit?) {
     fun createAnswer(): Promise<RTCSessionDescriptionInit>
     fun setLocalDescription(description: RTCSessionDescriptionInit): Promise<Unit>
     fun setRemoteDescription(description: RTCSessionDescriptionInit): Promise<Unit>
-    fun addIceCandidate(candidate: RTCIceCandidateInit): Promise<Unit>
+    fun addIceCandidate(candidate: RTCIceCandidateInit?): Promise<Unit>
     fun getStats(): Promise<dynamic>
     fun createDataChannel(label: String, options: RTCDataChannelInit? = definedExternally): RTCDataChannel
     fun close()
@@ -52,6 +52,7 @@ external class RTCPeerConnection(config: RTCConfigurationInit?) {
 
 external class RTCDataChannel {
     val label: String
+    var binaryType: String
     val readyState: String
     val bufferedAmount: Int
     var bufferedAmountLowThreshold: Int

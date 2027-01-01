@@ -2,10 +2,34 @@ package dev.kerobit.kpeer.internal.nativeP2P
 
 import dev.kerobit.kpeer.KChannelConfig
 import dev.kerobit.kpeer.KPeerStatValue
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class NativeP2PHelpersTest {
+
+    @Test
+    fun earlyFramesWaitForDiscoveryAndAreConsumedOnce() = runTest {
+        val channel = NativeDataChannelCore(DataChannelState.OPEN, 0)
+        channel.emitIncomingBytes(byteArrayOf(1))
+        channel.emitIncomingBytes(byteArrayOf(2))
+        channel.emitIncomingText("hello")
+        assertEquals(listOf(1, 2), channel.incomingBytes.take(2).toList().map { it.single().toInt() })
+        assertEquals("hello", channel.incomingText.first())
+        channel.emitIncomingBytes(byteArrayOf(3))
+        assertEquals(3, channel.incomingBytes.first().single().toInt())
+    }
+
+    @Test
+    fun slowConsumersReceiveEveryFrameInOrder() = runTest {
+        val channel = NativeDataChannelCore(DataChannelState.OPEN, 0)
+        repeat(500) { channel.emitIncomingBytes(byteArrayOf(it.toByte())) }
+        val received = channel.incomingBytes.take(500).toList().map { it.single() }
+        assertEquals(List(500) { it.toByte() }, received)
+    }
 
     @Test
     fun toStatValue_maps_basic_types() {

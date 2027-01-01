@@ -5,7 +5,10 @@ package dev.kerobit.kpeer.internal.nativeP2P
 import dev.kerobit.kpeer.KChannelConfig
 import dev.kerobit.kpeer.KPeerConnectionState
 import dev.kerobit.kpeer.KPeerContext
+import dev.kerobit.kpeer.KIceGatheringPolicy
+import dev.kerobit.kpeer.KPeerEndOfCandidates
 import dev.kerobit.kpeer.KPeerIceCandidate
+import dev.kerobit.kpeer.KPeerIceSignal
 import dev.kerobit.kpeer.KPeerSdpType
 import dev.kerobit.kpeer.KPeerStat
 import dev.kerobit.kpeer.KPeerStatsReport
@@ -45,8 +48,8 @@ internal actual class NativePeerConnection actual constructor(
     private val config: TransportConfig,
     context: KPeerContext
 ) {
-    private val localIceCandidatesChannel = Channel<KPeerIceCandidate>(Channel.UNLIMITED)
-    actual val localIceCandidates: Flow<KPeerIceCandidate> = localIceCandidatesChannel.receiveAsFlow()
+    private val localIceCandidatesChannel = Channel<KPeerIceSignal>(Channel.UNLIMITED)
+    actual val localIceCandidates: Flow<KPeerIceSignal> = localIceCandidatesChannel.receiveAsFlow()
 
     private val _connectionState = MutableStateFlow(KPeerConnectionState.CONNECTING)
     actual val connectionState: Flow<KPeerConnectionState> = _connectionState.asStateFlow()
@@ -88,7 +91,10 @@ internal actual class NativePeerConnection actual constructor(
         val rtcConfig = RTCConfiguration().apply {
             this.iceServers = iceServers
             this.sdpSemantics = RTCSdpSemantics.RTCSdpSemanticsUnifiedPlan
-            this.continualGatheringPolicy = RTCContinualGatheringPolicy.RTCContinualGatheringPolicyGatherContinually
+            this.continualGatheringPolicy = when (config.iceGatheringPolicy) {
+                KIceGatheringPolicy.ONCE -> RTCContinualGatheringPolicy.RTCContinualGatheringPolicyGatherOnce
+                KIceGatheringPolicy.CONTINUAL -> RTCContinualGatheringPolicy.RTCContinualGatheringPolicyGatherContinually
+            }
         }
         val constraints = RTCMediaConstraints(
             mandatoryConstraints = null,
@@ -184,6 +190,8 @@ internal actual class NativePeerConnection actual constructor(
         }
     }
 
+    actual fun endOfCandidates() = Unit
+
     actual suspend fun getStats(): KPeerStatsReport = suspendCoroutine { cont ->
         try {
             _peerConnection.statisticsWithCompletionHandler { report ->
@@ -215,7 +223,9 @@ internal actual class NativePeerConnection actual constructor(
         localIceCandidatesChannel.trySend(signalCandidate)
     }
 
-    internal fun onIceGatheringComplete() {}
+    internal fun onIceGatheringComplete() {
+        localIceCandidatesChannel.trySend(KPeerEndOfCandidates)
+    }
 
     internal fun onConnectionStateChange(state: RTCIceConnectionState) {
         val kpeerState = when (state) {

@@ -4,6 +4,7 @@ import dev.kerobit.kpeer.KChannelConfig
 import dev.kerobit.kpeer.KPeerConnectionState
 import dev.kerobit.kpeer.KPeerContext
 import dev.kerobit.kpeer.KPeerIceCandidate
+import dev.kerobit.kpeer.KPeerIceSignal
 import dev.kerobit.kpeer.KPeerSdpType
 import dev.kerobit.kpeer.KPeerStatsReport
 import dev.kerobit.kpeer.internal.TransportConfig
@@ -14,7 +15,7 @@ internal actual class NativePeerConnection actual constructor(
     config: TransportConfig,
     context: KPeerContext
 ) {
-    actual val localIceCandidates: Flow<KPeerIceCandidate> = emptyFlow()
+    actual val localIceCandidates: Flow<KPeerIceSignal> = emptyFlow()
     actual val connectionState: Flow<KPeerConnectionState> = emptyFlow()
     actual val currentConnectionState: KPeerConnectionState = KPeerConnectionState.DISCONNECTED
     actual val incomingDataChannels: Flow<NativeDataChannel> = emptyFlow()
@@ -39,6 +40,8 @@ internal actual class NativePeerConnection actual constructor(
     actual fun addIceCandidate(candidate: KPeerIceCandidate) {
         throw UnsupportedOperationException("P2P not supported on MinGW")
     }
+
+    actual fun endOfCandidates() = Unit
 
     actual suspend fun getStats(): KPeerStatsReport {
         throw UnsupportedOperationException("P2P not supported on MinGW")
