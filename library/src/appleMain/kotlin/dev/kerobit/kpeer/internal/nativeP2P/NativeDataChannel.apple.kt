@@ -2,7 +2,7 @@
 
 package dev.kerobit.kpeer.internal.nativeP2P
 
-import cocoapods.WebRTC_SDK.*
+import swiftPMImport.dev.kerobit.kpeer.*
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned

@@ -1,12 +1,10 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
-import org.jetbrains.kotlin.gradle.targets.native.tasks.PodBuildTask
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.android.kotlin.multiplatform.library)
     alias(libs.plugins.vanniktech.mavenPublish)
-    alias(libs.plugins.kotlin.cocoapods)
 }
 
 group = "dev.kerobit"
@@ -17,7 +15,6 @@ base {
 }
 
 val jsModuleName = "kpeer"
-val cocoaPodName = "KerobitKPeer"
 val appleFrameworkName = "KerobitKPeer"
 
 kotlin {
@@ -64,21 +61,15 @@ kotlin {
         binaries.executable()
     }
 
-    cocoapods {
-        summary = "KPeer - simple WebRTC data channel peer for Kotlin Multiplatform"
-        name = cocoaPodName
-        homepage = "https://kerobit.dev"
-        version = "1.0.0"
-        ios.deploymentTarget = "17.0"
-        osx.deploymentTarget = "12.0"
-        pod("WebRTC-SDK") {
-            version = "~> 150.7871.01"
-            moduleName = "WebRTC"
-        }
-        framework {
-            baseName = appleFrameworkName
-            isStatic = true
-        }
+    // WebRTC for the Apple targets. Kotlin consumers of KPeer get it transitively.
+    swiftPMDependencies {
+        iosMinimumDeploymentTarget.set("17.0")
+        macosMinimumDeploymentTarget.set("12.0")
+        swiftPackage(
+            url = url("https://github.com/webrtc-sdk/Specs.git"),
+            version = exact("150.7871.10"),
+            products = listOf(product("WebRTC")),
+        )
     }
 
     (iosTargets + listOf(macosArm64)).forEach { target ->
@@ -112,15 +103,6 @@ kotlin {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
         }
-    }
-}
-
-// Synthetic Pods retain dependency targets below the supported Apple minimums.
-tasks.withType<PodBuildTask>().configureEach {
-    if (name.contains("Ios")) {
-        xcodeBuildSettings.put("IPHONEOS_DEPLOYMENT_TARGET", "17.0")
-    } else if (name.contains("Macos")) {
-        xcodeBuildSettings.put("MACOSX_DEPLOYMENT_TARGET", "12.0")
     }
 }
 
