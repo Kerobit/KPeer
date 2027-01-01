@@ -201,14 +201,23 @@ Supported signaling payloads are:
 - `KPeerIceCandidate`
 - `KPeerEndOfCandidates`
 
-Forward `KPeerEndOfCandidates` as a separate signal after the last candidate.
+Forward `KPeerEndOfCandidates` as a separate signal after the candidates before it.
 Keep the signal order and call `peer.signal(KPeerEndOfCandidates)` at the receiver.
-For Realtime v3 this is `signaling.end_of_candidates`. The JS wrapper uses
-`{ type: "end_of_candidates" }`. Android, Apple and browsers emit completion
-once per peer, flushing pending batches first. All ignore later candidates.
-Browsers pass completion to WebRTC after the remote description is installed.
-Android and Apple enforce it in KPeer because their bindings expose no dedicated
-end marker. Existing connectivity checks continue. Use a fresh peer to reconnect.
+The JS wrapper uses `{ type: "end_of_candidates" }`. Pending batches are flushed first.
+Browsers pass it to WebRTC after the remote description is installed. Android and Apple
+ignore it because their bindings expose no end marker. Candidates that arrive later, for
+example after an ICE restart at the other end, are still applied.
+
+### ICE gathering
+
+`KPeerConfig.iceGatheringPolicy` sets how long Android and Apple look for local candidates:
+
+- `KIceGatheringPolicy.CONTINUAL` (default): keeps gathering, so the peer can move to a new
+  network. `KPeerEndOfCandidates` is never emitted.
+- `KIceGatheringPolicy.ONCE`: gathers a single time and then emits `KPeerEndOfCandidates`.
+  Create a new peer to use a network that appears later.
+
+Browsers always gather once and emit `KPeerEndOfCandidates`.
 
 ### ICE batching (outgoing) and buffering (incoming)
 
@@ -297,12 +306,12 @@ That local wiring is only for demonstration. In production, each `onSignal` call
 
 ## Creating channels
 
-For a fixed set of channels, construct the initiating peer with
+To negotiate several channels at once, construct the initiating peer with
 `KPeerConfig(initiator = true, autoNegotiation = false)`, register
-`onSignal` and `onChannel`, create each channel, then call `peer.offer()`
-once. The responder waits for the offer and discovers the channels via
-`onChannel`. Each channel holds up to 64 binary and 64 text messages during
-discovery. The first subscription drains the corresponding queue. Later
+`onSignal` and `onChannel`, create each channel, then call `peer.offer()`.
+Call it again whenever you want to renegotiate. The responder waits for the offer and discovers the channels via
+`onChannel`. Each channel queues every message, with no limit, until it is
+read. The first subscription drains the corresponding queue. Later
 subscribers receive live traffic only.
 
 ```kotlin

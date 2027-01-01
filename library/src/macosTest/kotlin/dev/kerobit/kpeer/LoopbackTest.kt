@@ -18,10 +18,15 @@ import kotlin.test.assertEquals
 
 /** Two peers over the native WebRTC library, without ICE servers or a signaling service. */
 class LoopbackTest {
-    private class Side(scope: CoroutineScope, initiator: Boolean) {
+    private class Side(scope: CoroutineScope, initiator: Boolean, gathering: KIceGatheringPolicy) {
         val peer = KPeer(
             KPeerContext(scope),
-            KPeerConfig(initiator, iceServers = emptyList(), autoNegotiation = false),
+            KPeerConfig(
+                initiator,
+                iceServers = emptyList(),
+                autoNegotiation = false,
+                iceGatheringPolicy = gathering,
+            ),
         )
         val channels = Channel<KChannel>(Channel.UNLIMITED)
         val completed = CompletableDeferred<Unit>()
@@ -44,18 +49,18 @@ class LoopbackTest {
     @Test
     fun exchangesFramesDrainsTheBufferAndCompletesGathering() = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        val caller = Side(scope, initiator = true)
-        val answerer = Side(scope, initiator = false)
+        val caller = Side(scope, initiator = true, KIceGatheringPolicy.ONCE)
+        val answerer = Side(scope, initiator = false, KIceGatheringPolicy.ONCE)
         try {
             withTimeout(20_000) {
                 scope.wire(caller, answerer)
                 scope.wire(answerer, caller)
-                caller.peer.createChannel(KChannelConfig("reliable", ordered = true, reliable = true))
-                caller.peer.createChannel(KChannelConfig("realtime", ordered = false, reliable = false))
+                caller.peer.createChannel(KChannelConfig("files", ordered = true, reliable = true))
+                caller.peer.createChannel(KChannelConfig("telemetry", ordered = false, reliable = false))
                 caller.peer.offer()
 
-                val outgoing = List(2) { caller.channels.receive() }.first { it.label == "reliable" }
-                val incoming = List(2) { answerer.channels.receive() }.first { it.label == "reliable" }
+                val outgoing = List(2) { caller.channels.receive() }.first { it.label == "files" }
+                val incoming = List(2) { answerer.channels.receive() }.first { it.label == "files" }
                 outgoing.state.first { it == KChannelState.OPEN }
 
                 val frames = List(400) { index -> ByteArray(4_000) { (index + it).toByte() } }
@@ -75,6 +80,36 @@ class LoopbackTest {
 
                 caller.completed.await()
                 answerer.completed.await()
+            }
+        } finally {
+            caller.peer.close()
+            answerer.peer.close()
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun offersAgainForALaterChannelWhileGatheringContinues() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val caller = Side(scope, initiator = true, KIceGatheringPolicy.CONTINUAL)
+        val answerer = Side(scope, initiator = false, KIceGatheringPolicy.CONTINUAL)
+        val answers = Channel<Unit>(Channel.UNLIMITED)
+        try {
+            withTimeout(20_000) {
+                scope.wire(caller, answerer)
+                scope.wire(answerer, caller)
+                scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    answerer.peer.signals.collect { if (it is KPeerAnswer) answers.send(Unit) }
+                }
+                for (label in listOf("first", "second")) {
+                    val outgoing = checkNotNull(caller.peer.createChannel(KChannelConfig(label)))
+                    caller.peer.offer()
+                    answers.receive()
+                    outgoing.state.first { it == KChannelState.OPEN }
+                    assertEquals(label, answerer.channels.receive().label)
+                }
+                assertEquals(false, caller.completed.isCompleted)
+                assertEquals(false, answerer.completed.isCompleted)
             }
         } finally {
             caller.peer.close()

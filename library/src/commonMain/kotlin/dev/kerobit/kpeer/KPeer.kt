@@ -20,7 +20,8 @@ class KPeer(
     private val logger: KPeerLogger = NoOpKPeerLogger
 ) {
     private val transportConfig = TransportConfig(
-        iceServers = config.iceServers
+        iceServers = config.iceServers,
+        iceGatheringPolicy = config.iceGatheringPolicy
     )
 
     private val connection = KPeerConnection(
@@ -92,7 +93,7 @@ class KPeer(
         return emitChannel(created.label)
     }
 
-    /** Emits one offer after channel creation when [KPeerConfig.autoNegotiation] is disabled. */
+    /** Emits a new offer when [KPeerConfig.autoNegotiation] is disabled. Call it again to renegotiate. */
     suspend fun offer() = signaler.offer()
 
     /** Applies a signaling message received from the remote peer. */

@@ -20,9 +20,7 @@ internal class KSignaler(
     private var offerJob: Job? = null
     private var started = false
     private var pendingOffer = false
-    private var offered = false
     private val signalMutex = Mutex()
-    private val remoteIce = RemoteIce()
 
     init {
         if (config.initiator) {
@@ -69,7 +67,10 @@ internal class KSignaler(
                     connection.setRemoteDescription(KPeerSdpType.ANSWER, remote.sdp)
                 }
                 is KPeerIceSignal -> {
-                    if (!remoteIce.accept(remote)) return
+                    if (remote is KPeerIceCandidate && !remote.isUsable) {
+                        logger.warn("Ignoring an ICE candidate that is empty or has no sdpMLineIndex")
+                        return
+                    }
                     ensureStarted()
                     when (remote) {
                         KPeerEndOfCandidates -> connection.endOfCandidates()
@@ -90,8 +91,6 @@ internal class KSignaler(
     suspend fun offer() {
         check(config.initiator && !config.autoNegotiation) { "Explicit offers require a manual initiator" }
         signalMutex.withLock {
-            check(!offered) { "An offer was already sent for this peer" }
-            offered = true
             signalsSink.emit(KPeerOffer(connection.createOffer()))
         }
     }

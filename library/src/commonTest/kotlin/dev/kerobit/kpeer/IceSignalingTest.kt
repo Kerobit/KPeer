@@ -14,14 +14,14 @@ class IceSignalingTest {
     private val second = first.copy(candidate = "second")
 
     @Test
-    fun completionFlushesInOrderAndSuppressesDuplicatesAndLaterCandidates() = runTest {
+    fun completionFlushesInOrderAndANewGatheringPassFollows() = runTest {
         for (policy in listOf(KIceCandidateEmitPolicy(0), KIceCandidateEmitPolicy(50), KIceCandidateEmitPolicy(50, 2))) {
             val sent = mutableListOf<KPeerIceSignal>()
             flowOf(first, second, KPeerEndOfCandidates, first, KPeerEndOfCandidates).forwardIce(policy) {
                 delay(1)
                 sent.add(it)
             }
-            assertEquals(listOf(first, second, KPeerEndOfCandidates), sent)
+            assertEquals(listOf(first, second, KPeerEndOfCandidates, first, KPeerEndOfCandidates), sent)
         }
     }
 
@@ -33,15 +33,10 @@ class IceSignalingTest {
     }
 
     @Test
-    fun remoteCompletionIsTerminalForOnlyThisPeer() {
-        val remote = RemoteIce()
-        assertFalse(remote.accept(first.copy(sdpMLineIndex = null)))
-        assertFalse(remote.accept(first.copy(candidate = "")))
-        assertTrue(remote.accept(first))
-        assertTrue(remote.accept(KPeerEndOfCandidates))
-        assertFalse(remote.accept(KPeerEndOfCandidates))
-        assertFalse(remote.accept(second))
-        assertTrue(RemoteIce().accept(second))
+    fun candidatesWithoutTextOrLineAreNotUsable() {
+        assertFalse(first.copy(sdpMLineIndex = null).isUsable)
+        assertFalse(first.copy(candidate = "").isUsable)
+        assertTrue(first.isUsable)
     }
 
     @Test

@@ -12,7 +12,7 @@ interface KPeerSignal
 
 sealed interface KPeerIceSignal : KPeerSignal
 
-/** Terminal for one peer connection. Create a new peer for a new ICE generation. */
+/** The sender has no more ICE candidates in its current gathering pass. */
 data object KPeerEndOfCandidates : KPeerIceSignal
 
 data class KPeerOffer(

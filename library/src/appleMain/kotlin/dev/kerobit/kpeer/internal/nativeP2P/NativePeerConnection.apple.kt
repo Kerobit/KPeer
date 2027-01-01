@@ -5,6 +5,7 @@ package dev.kerobit.kpeer.internal.nativeP2P
 import dev.kerobit.kpeer.KChannelConfig
 import dev.kerobit.kpeer.KPeerConnectionState
 import dev.kerobit.kpeer.KPeerContext
+import dev.kerobit.kpeer.KIceGatheringPolicy
 import dev.kerobit.kpeer.KPeerEndOfCandidates
 import dev.kerobit.kpeer.KPeerIceCandidate
 import dev.kerobit.kpeer.KPeerIceSignal
@@ -90,8 +91,10 @@ internal actual class NativePeerConnection actual constructor(
         val rtcConfig = RTCConfiguration().apply {
             this.iceServers = iceServers
             this.sdpSemantics = RTCSdpSemantics.RTCSdpSemanticsUnifiedPlan
-            // Completion is only reported for a single gathering pass. A new network needs a new peer.
-            this.continualGatheringPolicy = RTCContinualGatheringPolicy.RTCContinualGatheringPolicyGatherOnce
+            this.continualGatheringPolicy = when (config.iceGatheringPolicy) {
+                KIceGatheringPolicy.ONCE -> RTCContinualGatheringPolicy.RTCContinualGatheringPolicyGatherOnce
+                KIceGatheringPolicy.CONTINUAL -> RTCContinualGatheringPolicy.RTCContinualGatheringPolicyGatherContinually
+            }
         }
         val constraints = RTCMediaConstraints(
             mandatoryConstraints = null,

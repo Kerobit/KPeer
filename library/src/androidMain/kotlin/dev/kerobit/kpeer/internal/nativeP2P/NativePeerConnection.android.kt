@@ -4,6 +4,7 @@ import android.content.Context
 import dev.kerobit.kpeer.KChannelConfig
 import dev.kerobit.kpeer.KPeerConnectionState
 import dev.kerobit.kpeer.KPeerContext
+import dev.kerobit.kpeer.KIceGatheringPolicy
 import dev.kerobit.kpeer.KPeerEndOfCandidates
 import dev.kerobit.kpeer.KPeerIceCandidate
 import dev.kerobit.kpeer.KPeerIceSignal
@@ -79,8 +80,10 @@ internal actual class NativePeerConnection actual constructor(
         }
         val rtcConfig = PeerConnection.RTCConfiguration(iceServers).apply {
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
-            // Completion is only reported for a single gathering pass. A new network needs a new peer.
-            continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_ONCE
+            continualGatheringPolicy = when (config.iceGatheringPolicy) {
+                KIceGatheringPolicy.ONCE -> PeerConnection.ContinualGatheringPolicy.GATHER_ONCE
+                KIceGatheringPolicy.CONTINUAL -> PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
+            }
         }
         peerConnection = factory.createPeerConnection(rtcConfig, PeerConnectionObserver(this))
             ?: throw IllegalStateException("Failed to create PeerConnection")

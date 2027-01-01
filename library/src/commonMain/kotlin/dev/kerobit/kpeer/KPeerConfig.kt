@@ -41,8 +41,10 @@ data class KPeerConfig(
      * Use `null` to wait indefinitely.
      */
     val connectionTimeoutMs: Long? = null,
-    /** Set to false to create all channels first and then call [KPeer.offer] explicitly. */
-    val autoNegotiation: Boolean = true
+    /** Set to false to decide when to negotiate by calling [KPeer.offer] explicitly. */
+    val autoNegotiation: Boolean = true,
+    /** Whether local ICE gathering stops after one pass. See [KIceGatheringPolicy]. */
+    val iceGatheringPolicy: KIceGatheringPolicy = KIceGatheringPolicy.CONTINUAL
 ) {
     companion object {
         /**
